@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COMBATE Online — Estrela</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=JetBrains+Mono:wght@400;500;700&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#171a14; --bg-panel:#22261d; --bg-panel-2:#2a2f22;
+    --terrain:#4a5138; --terrain-2:#535b3d; --water:#1f3a42; --water-2:#2a4d57;
+    --cream:#e4ddc4; --khaki:#b8b190; --amber:#d6a13c; --rust:#b3452c;
+    --green-army:#5a7d3f; --green-army-dark:#3f5a2c;
+    --black-army:#2c2c30; --black-army-dark:#18181a;
+    --grid-line: rgba(228,221,196,0.08);
+    --font-display:'Big Shoulders Display', sans-serif;
+    --font-mono:'JetBrains Mono', monospace;
+    --font-body:'Archivo', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 39px, var(--grid-line) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, var(--grid-line) 40px),
+      radial-gradient(ellipse at 50% -10%, #2a3020 0%, var(--bg-deep) 60%);
+    color:var(--cream); font-family:var(--font-body); min-height:100vh; padding:18px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;}
+  .header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:3px solid var(--amber);padding-bottom:12px;margin-bottom:16px;flex-wrap:wrap;gap:10px;}
+  .title{font-family:var(--font-display);font-weight:900;font-size:clamp(38px,6vw,64px);letter-spacing:4px;line-height:0.85;color:var(--cream);text-shadow:3px 3px 0 var(--rust);margin:0;}
+  .subtitle{font-family:var(--font-mono);font-size:12px;letter-spacing:3px;color:var(--amber);text-transform:uppercase;margin-top:4px;}
+  .turn-badge{font-family:var(--font-mono);font-size:13px;letter-spacing:1.5px;padding:8px 14px;border:2px solid var(--khaki);border-radius:2px;text-transform:uppercase;background:var(--bg-panel);}
+  .turn-badge.p1{border-color:var(--green-army);color:#a8c98a;}
+  .turn-badge.p2{border-color:var(--khaki);color:var(--cream);background:var(--black-army);}
+  .turn-badge.wait{border-color:var(--rust);color:var(--rust);}
+
+  .layout{display:grid;grid-template-columns:210px 1fr 260px;gap:16px;align-items:start;}
+  @media (max-width:900px){ .layout{grid-template-columns:1fr;} }
+  .panel{background:var(--bg-panel);border:1px solid #3a3f2d;border-radius:3px;padding:14px;}
+  .panel h3{font-family:var(--font-mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--amber);margin:0 0 10px 0;border-bottom:1px solid #3a3f2d;padding-bottom:8px;}
+
+  .rank-row{display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:11.5px;padding:4px 0;border-bottom:1px dashed #3a3f2d;}
+  .rank-row:last-child{border-bottom:none;}
+  .rank-chip{width:26px;height:26px;flex:none;border-radius:3px;background:var(--terrain-2);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--cream);border:1px solid #000a;}
+  .rank-name{flex:1;color:var(--khaki);}
+  .rank-count{color:var(--amber);}
+
+  .board-outer{display:flex;flex-direction:column;align-items:center;gap:10px;}
+  #board{display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr);width:min(560px,86vw);height:min(560px,86vw);border:4px solid #12140f;background:var(--terrain);box-shadow:0 8px 30px #000a;}
+  .cell{position:relative;border:1px solid #00000030;background:var(--terrain);display:flex;align-items:center;justify-content:center;cursor:default;transition:background .12s;}
+  .cell.alt{background:var(--terrain-2);}
+  .cell.water{background:repeating-linear-gradient(45deg, var(--water), var(--water) 6px, var(--water-2) 6px, var(--water-2) 12px);cursor:not-allowed;}
+  .cell.zone-mine{outline:1px solid #d6a13c55;outline-offset:-2px;}
+  .cell.selectable{cursor:pointer;}
+  .cell.selectable:hover{background:#6b7548;}
+  .cell.selected{background:var(--amber) !important;}
+  .cell.move-target::after{content:'';position:absolute;width:34%;height:34%;border-radius:50%;background:rgba(214,161,60,.75);}
+  .cell.attack-target::after{content:'';position:absolute;width:70%;height:70%;border-radius:3px;border:3px solid var(--rust);}
+
+  .piece{width:86%;height:86%;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-direction:column;font-family:var(--font-mono);user-select:none;box-shadow:inset 0 0 0 1px #00000055, 0 2px 4px #0006;}
+  .piece.own-p1{background:linear-gradient(160deg,var(--green-army),var(--green-army-dark));color:#eef7e2;}
+  .piece.own-p2{background:linear-gradient(160deg,#45454a,var(--black-army-dark));color:var(--cream);}
+  .piece.hidden-p1{background:linear-gradient(160deg,var(--green-army),var(--green-army-dark));opacity:.55;}
+  .piece.hidden-p2{background:linear-gradient(160deg,#45454a,var(--black-army-dark));opacity:.55;}
+  .piece .sym{font-size:15px;font-weight:700;line-height:1;}
+  .piece .lbl{font-size:7px;letter-spacing:0.5px;text-transform:uppercase;margin-top:1px;opacity:.85;}
+
+  .board-controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+  button{font-family:var(--font-mono);font-size:12px;letter-spacing:1px;text-transform:uppercase;background:var(--bg-panel-2);color:var(--cream);border:1px solid var(--amber);border-radius:2px;padding:9px 16px;cursor:pointer;}
+  button:hover{background:var(--amber);color:#1a1a12;}
+  button:disabled{opacity:.35;cursor:not-allowed;}
+  button:disabled:hover{background:var(--bg-panel-2);color:var(--cream);}
+  button.danger{border-color:var(--rust);}
+  button.danger:hover{background:var(--rust);color:#fff;}
+
+  .palette-item{display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:3px;font-family:var(--font-mono);font-size:11.5px;cursor:pointer;border:1px solid transparent;}
+  .palette-item:hover{background:#3a3f2d;}
+  .palette-item.active{border-color:var(--amber);background:#3a3f2d;}
+  .palette-item.empty{opacity:.3;cursor:not-allowed;}
+  .palette-chip{width:24px;height:24px;border-radius:3px;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700;}
+  .palette-item .pname{flex:1;color:var(--khaki);}
+  .palette-item .pcount{color:var(--amber);min-width:18px;text-align:right;}
+
+  #log{font-family:var(--font-mono);font-size:11px;line-height:1.6;max-height:420px;overflow-y:auto;color:var(--khaki);}
+  #log .entry{border-bottom:1px dashed #3a3f2d;padding:5px 0;}
+  #log .entry.cap{color:var(--amber);}
+
+  .overlay{position:fixed;inset:0;background:#0d0f0aee;display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  .overlay-card{background:var(--bg-panel);border:2px solid var(--amber);border-radius:4px;max-width:480px;width:100%;padding:32px 28px;text-align:center;}
+  .overlay-card h2{font-family:var(--font-display);font-weight:900;font-size:34px;letter-spacing:2px;margin:0 0 6px 0;color:var(--cream);}
+  .overlay-card p{color:var(--khaki);font-size:14px;line-height:1.6;}
+  .hint{font-family:var(--font-mono);font-size:11px;color:var(--khaki);text-align:center;opacity:.8;}
+  .army-tag{font-weight:700;}
+  .army-tag.p1{color:#a8c98a;}
+  .army-tag.p2{color:#d8d5da;}
+
+  /* Landing / lobby */
+  .landing{max-width:520px;margin:60px auto;text-align:center;}
+  .landing .panel{padding:28px;}
+  .code-display{font-family:var(--font-mono);font-size:32px;letter-spacing:6px;color:var(--amber);background:var(--bg-panel-2);border:1px dashed var(--amber);border-radius:3px;padding:14px;margin:14px 0;}
+  input[type=text]{
+    font-family:var(--font-mono);font-size:18px;letter-spacing:4px;text-align:center;text-transform:uppercase;
+    background:var(--bg-panel-2);color:var(--cream);border:1px solid var(--khaki);border-radius:2px;padding:10px;width:180px;
+  }
+  .err{color:var(--rust);font-family:var(--font-mono);font-size:12px;margin-top:8px;min-height:16px;}
+  .divider{margin:22px 0;border:0;border-top:1px dashed #3a3f2d;}
+  .spinner{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--amber);animation:pulse 1s infinite ease-in-out;}
+  @keyframes pulse{0%,100%{opacity:.3;}50%{opacity:1;}}
+  .disclaimer{font-family:var(--font-mono);font-size:10px;color:var(--khaki);opacity:.7;line-height:1.6;margin-top:16px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <p class="title">COMBATE</p>
+      <div class="subtitle">Online &middot; Resgate o prisioneiro &middot; Estrela</div>
+    </div>
+    <div id="turnBadge" class="turn-badge">—</div>
+  </div>
+  <div id="app"></div>
+</div>
+<div id="overlayRoot"></div>
+
+<script>
+(function(){
+
+// ---------- DATA ----------
+const RANKS = [
+  {key:'marechal',   name:'Marechal',       sym:'10', value:10, count:1},
+  {key:'general',    name:'General',        sym:'9',  value:9,  count:1},
+  {key:'coronel',    name:'Coronel',        sym:'8',  value:8,  count:2},
+  {key:'major',      name:'Major',          sym:'7',  value:7,  count:3},
+  {key:'capitao',    name:'Capitão',        sym:'6',  value:6,  count:4},
+  {key:'tenente',    name:'Tenente',        sym:'5',  value:5,  count:4},
+  {key:'sargento',   name:'Sargento',       sym:'4',  value:4,  count:4},
+  {key:'sapador',    name:'Sapador',        sym:'3',  value:3,  count:5,  special:'sapador'},
+  {key:'soldado',    name:'Soldado',        sym:'2',  value:2,  count:8,  special:'scout'},
+  {key:'agente',     name:'Agente Secreto', sym:'1',  value:1,  count:1,  special:'spy'},
+  {key:'mina',       name:'Mina',           sym:'✹',  value:null, count:6, immovable:true, special:'bomb'},
+  {key:'prisioneiro',name:'Prisioneiro',    sym:'★',  value:null, count:1, immovable:true, special:'flag'},
+];
+const RANK_MAP = {}; RANKS.forEach(r=>RANK_MAP[r.key]=r);
+const SIZE = 10;
+const LAKES = new Set();
+[4,5].forEach(r=>{ [2,3,6,7].forEach(c=>{ LAKES.add(r+','+c); }); });
+function inBounds(r,c){ return r>=0 && r<SIZE && c>=0 && c<SIZE; }
+function isLake(r,c){ return LAKES.has(r+','+c); }
+function zoneOf(r){ if(r<=3) return 2; if(r>=6) return 1; return 0; }
+function emptyBoard(){ const b=[]; for(let r=0;r<SIZE;r++) b.push(new Array(SIZE).fill(null)); return b; }
+function makeRemaining(){ const o={}; RANKS.forEach(r=>o[r.key]=r.count); return o; }
+
+// ---------- LOCAL CLIENT STATE ----------
+let roomCode = null;
+let myRole = null; // 1 or 2
+let room = null;   // last fetched shared room object
+let pollTimer = null;
+let localBoardDraft = null; // during setup, local placement before confirming
+let selectedPaletteRank = null;
+let localRemaining = null;
+let selectedCell = null;
+let legalMoves = [];
+let lastSeenLogLen = 0;
+
+const appEl = document.getElementById('app');
+const turnBadge = document.getElementById('turnBadge');
+const overlayRoot = document.getElementById('overlayRoot');
+
+// ---------- STORAGE HELPERS ----------
+async function saveRoom(code, data){
+  try{
+    return await window.storage.set('combate-room:'+code, JSON.stringify(data), true);
+  }catch(e){ console.error('save room failed', e); return null; }
+}
+async function loadRoom(code){
+  try{
+    const res = await window.storage.get('combate-room:'+code, true);
+    return res ? JSON.parse(res.value) : null;
+  }catch(e){ return null; }
+}
+function saveLocalRole(code, role){
+  try{ localStorage.__noop; }catch(e){}
+}
+
+// ---------- ROOM CREATION ----------
+function randomCode(){
+  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s='';
+  for(let i=0;i<5;i++) s += chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+
+async function createRoom(){
+  const code = randomCode();
+  const initial = {
+    createdAt: Date.now(),
+    player1Present:true, player2Present:false,
+    player1Ready:false, player2Ready:false,
+    board: emptyBoard(),
+    phase:'setup', // setup | play | gameover
+    currentPlayer:1,
+    log:[],
+    winner:null
+  };
+  const ok = await saveRoom(code, initial);
+  if(!ok){ renderLanding('Não foi possível criar a sala. Tente novamente.'); return; }
+  roomCode = code; myRole = 1;
+  room = initial;
+  localRemaining = makeRemaining();
+  localBoardDraft = emptyBoard();
+  startPolling();
+  renderApp();
+}
+
+async function joinRoom(code){
+  code = code.trim().toUpperCase();
+  if(!code){ renderLanding('Digite um código de sala.'); return; }
+  const existing = await loadRoom(code);
+  if(!existing){ renderLanding('Sala "'+code+'" não encontrada.'); return; }
+  if(existing.player2Present){ renderLanding('Essa sala já tem 2 jogadores.'); return; }
+  existing.player2Present = true;
+  const ok = await saveRoom(code, existing);
+  if(!ok){ renderLanding('Erro ao entrar na sala. Tente novamente.'); return; }
+  roomCode = code; myRole = 2;
+  room = existing;
+  localRemaining = makeRemaining();
+  localBoardDraft = emptyBoard();
+  startPolling();
+  renderApp();
+}
+
+function startPolling(){
+  if(pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(pollRoom, 1800);
+}
+
+async function pollRoom(){
+  if(!roomCode) return;
+  const fresh = await loadRoom(roomCode);
+  if(!fresh) return;
+  room = fresh;
+  renderApp();
+}
+
+// ---------- GAME LOGIC (shared) ----------
+function computeLegalMoves(board, player, r, c){
+  const p = board[r][c];
+  if(!p || p.owner!==player) return [];
+  const rank = RANK_MAP[p.rank];
+  if(rank.immovable) return [];
+  const moves = [];
+  const dirs=[[-1,0],[1,0],[0,-1],[0,1]];
+  if(rank.special==='scout'){
+    dirs.forEach(([dr,dc])=>{
+      let nr=r+dr, nc=c+dc;
+      while(inBounds(nr,nc) && !isLake(nr,nc)){
+        const occ = board[nr][nc];
+        if(!occ){ moves.push({r:nr,c:nc,attack:false}); }
+        else { if(occ.owner!==player) moves.push({r:nr,c:nc,attack:true}); break; }
+        nr+=dr; nc+=dc;
+      }
+    });
+  } else {
+    dirs.forEach(([dr,dc])=>{
+      const nr=r+dr, nc=c+dc;
+      if(!inBounds(nr,nc) || isLake(nr,nc)) return;
+      const occ = board[nr][nc];
+      if(!occ) moves.push({r:nr,c:nc,attack:false});
+      else if(occ.owner!==player) moves.push({r:nr,c:nc,attack:true});
+    });
+  }
+  return moves;
+}
+function playerHasAnyMove(board, player){
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const p = board[r][c];
+    if(p && p.owner===player && computeLegalMoves(board,player,r,c).length>0) return true;
+  }
+  return false;
+}
+function rankBeats(attRank, defRank){
+  const A=RANK_MAP[attRank], D=RANK_MAP[defRank];
+  if(D.special==='flag') return 'attacker';
+  if(D.special==='bomb'){ return A.special==='sapador' ? 'attacker' : 'defender'; }
+  if(A.special==='spy' && D.key==='marechal') return 'attacker';
+  if(A.value===D.value) return 'both';
+  return A.value > D.value ? 'attacker' : 'defender';
+}
+
+// ---------- RENDER: LANDING ----------
+function renderLanding(errMsg){
+  turnBadge.textContent = '—';
+  appEl.innerHTML = '';
+  const div = document.createElement('div');
+  div.className='landing';
+  div.innerHTML = `
+    <div class="panel">
+      <h3>Jogar Online</h3>
+      <p style="color:var(--khaki);font-size:13px;line-height:1.6;">Crie uma sala e envie o código para a outra pessoa, ou entre com um código que você recebeu.</p>
+      <button id="createBtn" style="width:100%;padding:14px;">Criar sala nova</button>
+      <hr class="divider">
+      <input type="text" id="joinInput" maxlength="5" placeholder="CÓDIGO">
+      <div style="margin-top:10px;"><button id="joinBtn">Entrar na sala</button></div>
+      <div class="err">${errMsg||''}</div>
+      <div class="disclaimer">Aviso: o estado da partida fica em um armazenamento compartilhado. As peças do adversário aparecem cobertas na tela, mas isso é uma convenção de interface — não é uma barreira criptográfica contra alguém que abra as ferramentas de desenvolvedor do navegador.</div>
+    </div>`;
+  appEl.appendChild(div);
+  document.getElementById('createBtn').onclick = ()=>createRoom();
+  document.getElementById('joinBtn').onclick = ()=>joinRoom(document.getElementById('joinInput').value);
+}
+
+// ---------- RENDER: APP DISPATCH ----------
+function renderApp(){
+  if(!room){ renderLanding(); return; }
+
+  if(!room.player2Present){
+    renderWaitingForOpponentJoin();
+    return;
+  }
+
+  if(room.phase==='setup'){
+    const myReadyField = myRole===1 ? 'player1Ready' : 'player2Ready';
+    if(room[myReadyField]){
+      renderWaitingForOpponentSetup();
+    } else {
+      renderSetup();
+    }
+    return;
+  }
+
+  if(room.phase==='play'){
+    renderPlay();
+    return;
+  }
+
+  if(room.phase==='gameover'){
+    renderGameOver();
+    return;
+  }
+}
+
+function renderWaitingForOpponentJoin(){
+  turnBadge.textContent = 'Aguardando oponente';
+  turnBadge.className = 'turn-badge wait';
+  appEl.innerHTML = '';
+  const div = document.createElement('div');
+  div.className='landing';
+  div.innerHTML = `
+    <div class="panel">
+      <h3>Sala criada</h3>
+      <p>Envie este código para a outra pessoa entrar na sala:</p>
+      <div class="code-display">${roomCode}</div>
+      <p><span class="spinner"></span> &nbsp;Aguardando o Jogador 2 entrar...</p>
+    </div>`;
+  appEl.appendChild(div);
+}
+
+// ---------- SETUP ----------
+function renderSetup(){
+  turnBadge.textContent = 'Preparação — você é Jogador '+myRole;
+  turnBadge.className = 'turn-badge p'+myRole;
+  appEl.innerHTML = '';
+
+  const layout = document.createElement('div');
+  layout.className='layout';
+
+  layout.appendChild(buildLegendPanel());
+  layout.appendChild(buildBoardPanel('setup'));
+  layout.appendChild(buildSetupPalettePanel());
+
+  appEl.appendChild(layout);
+}
+
+function buildLegendPanel(){
+  const panel = document.createElement('div');
+  panel.className='panel';
+  panel.innerHTML = '<h3>Patentes &amp; Força</h3>';
+  const legend = document.createElement('div');
+  RANKS.forEach(r=>{
+    const row=document.createElement('div'); row.className='rank-row';
+    row.innerHTML = `<div class="rank-chip">${r.sym}</div><div class="rank-name">${r.name}</div><div class="rank-count">x${r.count}</div>`;
+    legend.appendChild(row);
+  });
+  panel.appendChild(legend);
+  const note = document.createElement('div');
+  note.style.cssText='font-family:var(--font-mono);font-size:10.5px;color:var(--khaki);margin-top:10px;line-height:1.6;opacity:.85;';
+  note.innerHTML = '<b style="color:var(--amber)">Regras rápidas:</b><br>Maior força vence. Empate: ambos saem.<br>Sapador desarma Mina.<br>Agente Secreto derrota Marechal (só atacando).<br>Soldado anda em linha reta, várias casas.<br>Mina e Prisioneiro não se movem.';
+  panel.appendChild(note);
+  return panel;
+}
+
+function buildBoardPanel(mode){
+  const panel = document.createElement('div');
+  panel.className='panel';
+  const outer = document.createElement('div');
+  outer.className='board-outer';
+  const boardEl = document.createElement('div');
+  boardEl.id='board';
+  outer.appendChild(boardEl);
+  const controls = document.createElement('div');
+  controls.className='board-controls';
+  controls.id='boardControls';
+  outer.appendChild(controls);
+  const hint = document.createElement('div');
+  hint.className='hint'; hint.id='hintText';
+  outer.appendChild(hint);
+  panel.appendChild(outer);
+
+  if(mode==='setup') { drawSetupBoard(boardEl); drawSetupControls(controls, hint); }
+  else if(mode==='play') { drawPlayBoard(boardEl); drawPlayHint(hint); }
+
+  return panel;
+}
+
+function drawSetupBoard(boardEl){
+  boardEl.innerHTML='';
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const cell = document.createElement('div');
+    cell.className = 'cell'+((r+c)%2===1?' alt':'');
+    if(isLake(r,c)) cell.className+=' water';
+    else if(zoneOf(r)===myRole) cell.className+=' zone-mine';
+
+    const p = localBoardDraft[r][c];
+    if(p) cell.appendChild(renderPieceEl(p, true));
+
+    if(zoneOf(r)===myRole && !isLake(r,c)){
+      cell.classList.add('selectable');
+      cell.addEventListener('click', ()=>onSetupCellClick(r,c));
+    }
+    boardEl.appendChild(cell);
+  }
+}
+
+function renderPieceEl(p, showFace){
+  const div=document.createElement('div');
+  const rank=RANK_MAP[p.rank];
+  div.className='piece '+(showFace?('own-p'+p.owner):('hidden-p'+p.owner));
+  if(showFace){
+    div.innerHTML = `<div class="sym">${rank.sym}</div><div class="lbl">${rank.name.split(' ')[0]}</div>`;
+  } else {
+    div.innerHTML = `<div class="sym">?</div>`;
+  }
+  return div;
+}
+
+function onSetupCellClick(r,c){
+  const existing = localBoardDraft[r][c];
+  if(existing){
+    localRemaining[existing.rank]++;
+    localBoardDraft[r][c]=null;
+    renderSetup();
+    return;
+  }
+  if(!selectedPaletteRank) return;
+  if(localRemaining[selectedPaletteRank]<=0) return;
+  localBoardDraft[r][c] = {owner:myRole, rank:selectedPaletteRank};
+  localRemaining[selectedPaletteRank]--;
+  const totalLeft = Object.values(localRemaining).reduce((a,b)=>a+b,0);
+  if(totalLeft===0) selectedPaletteRank=null;
+  renderSetup();
+}
+
+function drawSetupControls(controls, hint){
+  controls.innerHTML='';
+  const randomBtn=document.createElement('button');
+  randomBtn.textContent='Posicionar aleatoriamente';
+  randomBtn.onclick=()=>{ randomFillSetup(); renderSetup(); };
+  controls.appendChild(randomBtn);
+
+  const clearBtn=document.createElement('button');
+  clearBtn.className='danger'; clearBtn.textContent='Limpar campo';
+  clearBtn.onclick=()=>{ clearSetupDraft(); renderSetup(); };
+  controls.appendChild(clearBtn);
+
+  const confirmBtn=document.createElement('button');
+  confirmBtn.textContent='Confirmar posição';
+  const totalLeft = Object.values(localRemaining).reduce((a,b)=>a+b,0);
+  confirmBtn.disabled = totalLeft!==0;
+  confirmBtn.onclick = ()=>confirmSetup();
+  controls.appendChild(confirmBtn);
+
+  hint.textContent = 'Clique numa peça na lista à direita, depois numa casa destacada do seu campo.';
+}
+
+function randomFillSetup(){
+  const rowsRange = myRole===1 ? [6,7,8,9] : [0,1,2,3];
+  let cells=[];
+  rowsRange.forEach(r=>{ for(let c=0;c<SIZE;c++){ if(!isLake(r,c)) cells.push([r,c]); } });
+  cells.forEach(([r,c])=>{
+    if(localBoardDraft[r][c]){ localRemaining[localBoardDraft[r][c].rank]++; localBoardDraft[r][c]=null; }
+  });
+  let bag=[];
+  RANKS.forEach(rk=>{ for(let i=0;i<localRemaining[rk.key];i++) bag.push(rk.key); });
+  for(let i=bag.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [bag[i],bag[j]]=[bag[j],bag[i]]; }
+  for(let i=cells.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [cells[i],cells[j]]=[cells[j],cells[i]]; }
+  cells.forEach((cell,i)=>{
+    const rk=bag[i];
+    localBoardDraft[cell[0]][cell[1]] = {owner:myRole, rank:rk};
+    localRemaining[rk]--;
+  });
+  selectedPaletteRank=null;
+}
+
+function clearSetupDraft(){
+  const rowsRange = myRole===1 ? [6,7,8,9] : [0,1,2,3];
+  rowsRange.forEach(r=>{ for(let c=0;c<SIZE;c++){
+    if(localBoardDraft[r][c]){ localRemaining[localBoardDraft[r][c].rank]++; localBoardDraft[r][c]=null; }
+  }});
+  selectedPaletteRank=null;
+}
+
+function buildSetupPalettePanel(){
+  const panel=document.createElement('div');
+  panel.className='panel';
+  panel.innerHTML = `<h3>Posicionar tropas — Você (J${myRole})</h3>`;
+  const list=document.createElement('div');
+  RANKS.forEach(r=>{
+    const left = localRemaining[r.key];
+    const item=document.createElement('div');
+    item.className='palette-item'+(left<=0?' empty':'')+(selectedPaletteRank===r.key?' active':'');
+    item.innerHTML = `<div class="palette-chip" style="background:var(--terrain-2)">${r.sym}</div><div class="pname">${r.name}</div><div class="pcount">${left}</div>`;
+    if(left>0){
+      item.addEventListener('click', ()=>{ selectedPaletteRank=(selectedPaletteRank===r.key)?null:r.key; renderSetup(); });
+    }
+    list.appendChild(item);
+  });
+  panel.appendChild(list);
+  const totalLeft = Object.values(localRemaining).reduce((a,b)=>a+b,0);
+  const info=document.createElement('div');
+  info.style.cssText='margin-top:12px;font-family:var(--font-mono);font-size:11px;color:var(--khaki);';
+  info.textContent = totalLeft===0 ? 'Todas as peças posicionadas!' : `Restam ${totalLeft} peças.`;
+  panel.appendChild(info);
+  return panel;
+}
+
+async function confirmSetup(){
+  const fresh = await loadRoom(roomCode);
+  if(!fresh){ return; }
+  const rowsRange = myRole===1 ? [6,7,8,9] : [0,1,2,3];
+  rowsRange.forEach(r=>{ for(let c=0;c<SIZE;c++){
+    if(localBoardDraft[r][c]) fresh.board[r][c] = localBoardDraft[r][c];
+  }});
+  if(myRole===1) fresh.player1Ready = true; else fresh.player2Ready = true;
+  if(fresh.player1Ready && fresh.player2Ready){
+    fresh.phase='play'; fresh.currentPlayer=1;
+  }
+  const ok = await saveRoom(roomCode, fresh);
+  if(ok){ room = fresh; renderApp(); }
+}
+
+function renderWaitingForOpponentSetup(){
+  turnBadge.textContent = 'Aguardando o adversário se preparar';
+  turnBadge.className='turn-badge wait';
+  appEl.innerHTML='';
+  const div=document.createElement('div');
+  div.className='landing';
+  div.innerHTML = `
+    <div class="panel">
+      <h3>Posição confirmada</h3>
+      <p><span class="spinner"></span> &nbsp;Aguardando o outro jogador terminar de posicionar as tropas...</p>
+    </div>`;
+  appEl.appendChild(div);
+}
+
+// ---------- PLAY ----------
+function renderPlay(){
+  const myTurn = room.currentPlayer===myRole;
+  turnBadge.textContent = myTurn ? 'Sua vez (Jogador '+myRole+')' : 'Vez do adversário';
+  turnBadge.className = 'turn-badge p'+room.currentPlayer + (myTurn?'':' wait');
+  appEl.innerHTML='';
+
+  selectedCell = null; legalMoves = [];
+
+  const layout=document.createElement('div');
+  layout.className='layout';
+  layout.appendChild(buildLegendPanel());
+  layout.appendChild(buildBoardPanel('play'));
+  layout.appendChild(buildLogPanel());
+  appEl.appendChild(layout);
+}
+
+function drawPlayBoard(boardEl){
+  boardEl.innerHTML='';
+  const myTurn = room.currentPlayer===myRole;
+  for(let r=0;r<SIZE;r++) for(let c=0;c<SIZE;c++){
+    const cell=document.createElement('div');
+    cell.className='cell'+((r+c)%2===1?' alt':'');
+    if(isLake(r,c)) cell.className+=' water';
+    const p = room.board[r][c];
+    if(p){
+      const showFace = p.owner===myRole;
+      cell.appendChild(renderPieceEl(p, showFace));
+    }
+    if(myTurn){
+      if(selectedCell && selectedCell.r===r && selectedCell.c===c) cell.classList.add('selected');
+      const mv = legalMoves.find(m=>m.r===r&&m.c===c);
+      if(mv){
+        cell.classList.add(mv.attack?'attack-target':'move-target','selectable');
+        cell.addEventListener('click', ()=>onPlayCellClick(r,c,mv,boardEl));
+      } else if(p && p.owner===myRole){
+        cell.classList.add('selectable');
+        cell.addEventListener('click', ()=>onPlayCellClick(r,c,null,boardEl));
+      }
+    }
+    boardEl.appendChild(cell);
+  }
+}
+
+function onPlayCellClick(r,c,mv,boardEl){
+  if(mv){
+    doMove(selectedCell.r, selectedCell.c, r, c);
+    return;
+  }
+  const p = room.board[r][c];
+  if(p && p.owner===myRole){
+    selectedCell={r,c};
+    legalMoves = computeLegalMoves(room.board, myRole, r, c);
+    drawPlayBoard(boardEl);
+  }
+}
+
+function drawPlayHint(hint){
+  const myTurn = room.currentPlayer===myRole;
+  hint.textContent = myTurn ? 'Clique numa peça sua e depois num destino destacado.' : 'Aguardando a jogada do adversário...';
+}
+
+function buildLogPanel(){
+  const panel=document.createElement('div');
+  panel.className='panel';
+  panel.innerHTML='<h3>Relatório de Combate</h3>';
+  const log=document.createElement('div');
+  log.id='log';
+  if(!room.log || room.log.length===0){
+    log.innerHTML='<div class="entry">Nenhum movimento ainda.</div>';
+  } else {
+    room.log.slice().reverse().slice(0,60).forEach(e=>{
+      const d=document.createElement('div');
+      d.className='entry'+(e.type==='cap'?' cap':'');
+      d.textContent=e.text;
+      log.appendChild(d);
+    });
+  }
+  panel.appendChild(log);
+  return panel;
+}
+
+async function doMove(fr,fc,tr,tc){
+  const fresh = await loadRoom(roomCode);
+  if(!fresh || fresh.currentPlayer!==myRole){ room=fresh; renderApp(); return; }
+  const board = fresh.board;
+  const mover = board[fr][fc];
+  const target = board[tr][tc];
+  let winner = null;
+
+  if(!target){
+    board[tr][tc]=mover; board[fr][fc]=null;
+    fresh.log.push({text:`Jogador ${mover.owner} moveu ${RANK_MAP[mover.rank].name}.`, type:'move'});
+  } else {
+    const result = rankBeats(mover.rank, target.rank);
+    const attName=RANK_MAP[mover.rank].name, defName=RANK_MAP[target.rank].name;
+    if(result==='attacker'){
+      board[tr][tc]=mover; board[fr][fc]=null;
+      fresh.log.push({text:`COMBATE: ${attName} (J${mover.owner}) venceu ${defName} (J${target.owner}).`, type:'cap'});
+      if(target.rank==='prisioneiro') winner = mover.owner;
+    } else if(result==='defender'){
+      board[fr][fc]=null;
+      fresh.log.push({text:`COMBATE: ${attName} (J${mover.owner}) foi derrotado por ${defName} (J${target.owner}).`, type:'cap'});
+    } else {
+      board[fr][fc]=null; board[tr][tc]=null;
+      fresh.log.push({text:`COMBATE: ${attName} e ${defName} se destruíram mutuamente.`, type:'cap'});
+    }
+  }
+
+  if(winner){
+    fresh.winner = winner; fresh.phase='gameover';
+  } else {
+    const nextPlayer = myRole===1?2:1;
+    if(!playerHasAnyMove(board, nextPlayer)){
+      fresh.winner = myRole; fresh.phase='gameover';
+    } else {
+      fresh.currentPlayer = nextPlayer;
+    }
+  }
+
+  const ok = await saveRoom(roomCode, fresh);
+  if(ok){ room=fresh; renderApp(); }
+}
+
+// ---------- GAME OVER ----------
+function renderGameOver(){
+  turnBadge.textContent = 'Fim de jogo';
+  turnBadge.className='turn-badge p'+room.winner;
+  appEl.innerHTML='';
+  const armyName = room.winner===1?'Verde':'Preto';
+  const armyClass = room.winner===1?'p1':'p2';
+  const iWon = room.winner===myRole;
+  const div=document.createElement('div');
+  div.className='landing';
+  div.innerHTML=`
+    <div class="panel">
+      <h3>Fim de jogo</h3>
+      <p><span class="army-tag ${armyClass}">Jogador ${room.winner} (Exército ${armyName})</span> venceu!
+      ${iWon ? ' Parabéns, você resgatou o prisioneiro ou o adversário ficou sem movimentos.' : ' Não foi dessa vez.'}</p>
+      <button id="reloadBtn">Sair / Nova partida</button>
+    </div>`;
+  appEl.appendChild(div);
+  document.getElementById('reloadBtn').onclick=()=>location.reload();
+}
+
+// ---------- INIT ----------
+renderLanding();
+})();
+</script>
+</body>
+</html>
